@@ -16,7 +16,9 @@ const STRING_OR_NUMBER = /"(?:[^"\\]|\\[\s\S])*(?:"|\\?$)|(?<=^|[\s[:,])-?(?:0|[
 export function formatJson(input: string, indent = 0, sort?: (value: unknown) => unknown): string {
   // Numeric indexes follow their values through sorting without colliding with quoted IDs.
   const numbers: string[] = [];
-  const indexed = input.replace(STRING_OR_NUMBER, (token) =>
+  // Integers up to 15 digits round-trip exactly, except -0. Matches inside strings are harmless.
+  const needsIndex = /-0|\d{16}|\d[.eE]/.test(input);
+  const indexed = !needsIndex ? input : input.replace(STRING_OR_NUMBER, (token) =>
     token.startsWith('"') ? token : String(numbers.push(token) - 1),
   );
   let value: unknown;
@@ -28,6 +30,7 @@ export function formatJson(input: string, indent = 0, sort?: (value: unknown) =>
     throw error;
   }
   const formatted = JSON.stringify(sort ? sort(value) : value, null, indent);
+  if (numbers.length === 0) return formatted;
   return formatted.replace(STRING_OR_NUMBER, (token) =>
     token.startsWith('"') ? token : numbers[Number(token)]!,
   );

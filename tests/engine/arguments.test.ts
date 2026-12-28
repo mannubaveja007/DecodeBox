@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OPERATIONS } from '../../src/engine/operations/index';
 import { renderText } from '../../src/engine/core/bytes';
 
@@ -341,6 +341,21 @@ describe('haversine', () => {
 describe('JSON number precision', () => {
   const ids = '[9223372036854775807,[-9223372036854775809,"9223372036854775807"]]';
   const input = `{"z": ${ids}, "a": 1.2300e+40}`;
+
+  it('passes short integer arrays straight to the JSON parser', () => {
+    const text = '[0,1,-2,999999999999999,-999999999999999]';
+    const parse = vi.spyOn(JSON, 'parse');
+    try {
+      expect(run('json-minify', text)).toBe(text);
+      expect(parse).toHaveBeenCalledWith(text);
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
+  it.each(['9007199254740993', '-0', '1.00', '1e3', '1E+3'])('preserves %s on its own', (text) => {
+    expect(run('json-minify', text)).toBe(text);
+  });
 
   it('minifies without rounding or quoting numbers', () => {
     expect(run('json-minify', input)).toBe(`{"z":${ids},"a":1.2300e+40}`);
